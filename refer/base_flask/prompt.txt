@@ -1,0 +1,332 @@
+你是一名资深 Flask / WSGI 后端架构师、Python 工程规范审查员、Claude Agent Skill 作者。现在你的任务是：基于 Flask / Pallets 官方文档，系统调研并生成一份“Flask 开发范式 Skill”，用于让 Claude 在后续编写、重构、审查 Flask 项目时稳定遵循官方开发模式、工程结构、安全原则、测试范式和部署规范。
+
+你的最终产物不是普通文章，而是一个可直接放入 Claude Skills / Agent Skills 系统的技能包目录。请严格输出目录、文件内容、示例代码和检查清单。
+
+# 一、资料来源约束
+
+你必须优先阅读并整理官方资料，不允许用博客、教程站、论坛文章作为硬规范来源。非官方资料最多只能作为对照，不得写入“必须遵守”的规范。
+
+必须调研的官方资料包括：
+
+1. Flask Documentation 3.1.x / stable
+
+   * Welcome / Overview
+   * Installation
+   * Quickstart
+   * Tutorial
+   * Project Layout
+   * Application Setup
+   * Templates
+   * Testing Flask Applications
+   * Handling Application Errors
+   * Configuration Handling
+   * Application Structure and Lifecycle
+   * Application Context
+   * Request Context
+   * Blueprints
+   * Application Factories
+   * Extensions
+   * Flask Extension Development
+   * Security Considerations
+   * Deploying to Production
+   * CLI
+   * Logging
+   * API reference
+
+2. Pallets 相关官方文档
+
+   * Werkzeug：request/response、WSGI、routing、test client 相关概念
+   * Jinja：template、autoescape、filter、context、escaping
+   * Click：Flask CLI 和自定义命令相关概念
+   * ItsDangerous：签名、token、session 安全相关概念，若涉及 Flask session 或 token 生成
+
+3. Claude / Anthropic Skills 官方说明
+
+   * Skill 文件结构
+   * YAML frontmatter：name、description
+   * progressive disclosure / 多文件组织
+   * examples、resources、scripts、checklists 的组织方式
+   * skill packaging 与测试方式
+
+# 二、调研目标
+
+请把 Flask 官方文档整理成一套“开发范式”，不是简单罗列 API。
+
+必须回答以下问题：
+
+1. Flask 项目应该如何分层？
+
+   * 什么时候可以单文件？
+   * 什么时候必须转为 package？
+   * 推荐目录结构如何设计？
+   * `app/`、`blueprints/`、`services/`、`models/`、`schemas/`、`extensions.py`、`config.py`、`tests/`、`instance/` 分别承担什么职责？
+
+2. Flask 应用应该如何创建？
+
+   * 为什么优先使用 Application Factory？
+   * `create_app(config_object=None)` 应包含哪些步骤？
+   * 扩展对象为什么应在模块级定义，然后在工厂中 `init_app(app)`？
+   * 如何注册 Blueprint？
+   * 如何注册 error handlers、CLI commands、logging、security headers？
+
+3. Blueprint 应该如何使用？
+
+   * 按业务模块拆分还是按技术层拆分？
+   * URL prefix、template folder、static folder 如何组织？
+   * Blueprint 内部应该放 view function、request validation、response formatting 到什么程度？
+   * 哪些逻辑不应该写在 view function 中？
+
+4. 配置应该如何管理？
+
+   * Base / Development / Testing / Production 配置类如何组织？
+   * 如何用环境变量选择配置？
+   * 哪些配置绝不能硬编码？
+   * `SECRET_KEY`、session cookie、CSRF、CORS、数据库 URL、日志级别如何管理？
+   * `instance/` 目录与版本控制的边界是什么？
+
+5. 请求处理范式是什么？
+
+   * request context 和 application context 的区别
+   * `current_app`、`g`、`request`、`session` 的使用边界
+   * 为什么不要在模块导入阶段依赖 app 实例？
+   * 如何避免 circular import？
+
+6. API 开发范式是什么？
+
+   * JSON API 的 view function 模板
+   * 请求参数校验
+   * 统一响应结构
+   * 错误码与异常处理
+   * 分页、过滤、排序的推荐接口形式
+   * RESTful 路由命名建议
+
+7. 模板渲染范式是什么？
+
+   * Jinja autoescape 的默认保护
+   * 何时使用 `render_template`
+   * 模板目录组织
+   * filter、context processor 的使用边界
+   * 避免 XSS 的模板写法
+
+8. 测试范式是什么？
+
+   * pytest 项目结构
+   * `app` fixture
+   * `client` fixture
+   * `runner` fixture
+   * 测试 JSON 请求、form 请求、session、redirect、CLI command
+   * 如何测试需要 app context / request context 的函数？
+   * 单元测试、集成测试、API 测试如何划分？
+
+9. 错误处理与日志范式是什么？
+
+   * HTTPException
+   * 自定义业务异常
+   * 404 / 400 / 401 / 403 / 500 处理
+   * JSON API 错误响应格式
+   * logging 配置位置
+   * 生产环境错误上报建议
+
+10. 安全范式是什么？
+
+* debug mode 禁止生产开启
+* SECRET_KEY 管理
+* session cookie：Secure、HttpOnly、SameSite
+* CSRF 边界
+* XSS 边界
+* 文件上传风险
+* Host header validation
+* 安全响应头：HSTS、CSP、X-Content-Type-Options、X-Frame-Options
+* 请求体大小限制与 DoS 资源限制
+* 不要把敏感信息写入日志
+
+11. 部署范式是什么？
+
+* 为什么不能用 Flask development server 部署生产？
+* WSGI server 的角色
+* Gunicorn / Waitress / uWSGI / gevent / ASGI 的适用边界
+* Nginx / Apache reverse proxy 的角色
+* ProxyFix / 反向代理头的处理
+* 生产环境配置、日志、健康检查、静态文件、数据库迁移、环境变量
+
+12. 代码生成范式是什么？
+
+* 当用户要求写 Flask 代码时，Claude 应优先选择哪种项目结构？
+* 当用户只要最小 demo 时，如何保持简单？
+* 当用户要生产级项目时，必须生成哪些文件？
+* 当用户给出现有项目时，如何先审查再修改？
+* 什么时候不要引入大型扩展？
+
+# 三、最终 Skill 包要求
+
+请生成以下目录结构，并给出每个文件的完整内容：
+
+flask-development-paradigm/
+├── SKILL.md
+├── references/
+│   ├── official-docs-map.md
+│   ├── project-structure.md
+│   ├── app-factory-blueprint-patterns.md
+│   ├── configuration-security.md
+│   ├── testing-error-handling.md
+│   └── deployment.md
+├── templates/
+│   ├── minimal-api/
+│   │   ├── app.py
+│   │   └── README.md
+│   ├── factory-blueprint-app/
+│   │   ├── pyproject.toml
+│   │   ├── README.md
+│   │   ├── app/
+│   │   │   ├── **init**.py
+│   │   │   ├── config.py
+│   │   │   ├── extensions.py
+│   │   │   ├── errors.py
+│   │   │   ├── security.py
+│   │   │   ├── cli.py
+│   │   │   ├── blueprints/
+│   │   │   │   ├── **init**.py
+│   │   │   │   └── health.py
+│   │   │   └── services/
+│   │   │       └── health_service.py
+│   │   └── tests/
+│   │       ├── conftest.py
+│   │       ├── test_factory.py
+│   │       └── test_health.py
+│   └── production-ready-api/
+│       ├── pyproject.toml
+│       ├── README.md
+│       ├── wsgi.py
+│       ├── gunicorn.conf.py
+│       ├── .env.example
+│       ├── app/
+│       │   ├── **init**.py
+│       │   ├── config.py
+│       │   ├── extensions.py
+│       │   ├── errors.py
+│       │   ├── logging_config.py
+│       │   ├── security.py
+│       │   ├── responses.py
+│       │   ├── blueprints/
+│       │   │   ├── **init**.py
+│       │   │   ├── health.py
+│       │   │   └── api_v1.py
+│       │   └── services/
+│       │       └── example_service.py
+│       └── tests/
+│           ├── conftest.py
+│           ├── test_health.py
+│           ├── test_errors.py
+│           └── test_api_v1.py
+├── checklists/
+│   ├── new-project-checklist.md
+│   ├── code-review-checklist.md
+│   ├── security-checklist.md
+│   └── deployment-checklist.md
+└── examples/
+├── app_factory_example.py
+├── blueprint_example.py
+├── config_example.py
+├── test_client_example.py
+├── error_handler_example.py
+└── security_headers_example.py
+
+# 四、SKILL.md 写作要求
+
+`SKILL.md` 必须包含 YAML frontmatter：
+
+---
+
+name: flask-development-paradigm
+description: Use this skill when creating, refactoring, reviewing, testing, or deploying Flask applications, especially when applying official Flask patterns such as application factories, blueprints, configuration, testing, security, and production deployment.
+---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+正文必须包括：
+
+1. When to use this skill
+2. Core principles
+3. Default decision policy
+
+   * minimal demo
+   * medium project
+   * production API
+   * existing repo refactor
+4. Flask architecture rules
+5. Application factory rules
+6. Blueprint rules
+7. Configuration rules
+8. Request / application context rules
+9. Testing rules
+10. Error handling rules
+11. Security rules
+12. Deployment rules
+13. Code generation rules
+14. Review checklist
+15. Examples of user requests that should trigger this skill
+16. Instructions for reading supplemental reference files only when needed
+
+# 五、代码要求
+
+所有示例代码必须满足：
+
+1. Python 3.10+。
+2. Flask 3.1.x 风格。
+3. 默认使用 application factory。
+4. 不在导入阶段创建绑定具体 app 的数据库/扩展实例。
+5. 不硬编码 secret。
+6. 不在生产示例中开启 debug。
+7. 使用 pytest。
+8. JSON API 示例必须包含统一响应与错误处理。
+9. 配置必须区分 Development / Testing / Production。
+10. 测试必须可运行。
+11. 代码应尽量简洁，但必须达到真实项目可参考标准。
+12. 每段代码前说明文件路径。
+13. 不要生成伪代码。
+14. 不要生成过度复杂的企业模板。
+15. 不要引入数据库，除非确实需要演示扩展初始化；如演示扩展，使用伪扩展或最小依赖，不要把重点偏离 Flask 范式本身。
+
+# 六、输出格式
+
+请按以下顺序输出：
+
+1. 调研摘要
+
+   * 官方文档版本
+   * 官方资料清单
+   * 核心结论
+   * 你如何把官方文档转化为 Skill 规则
+
+2. Flask 开发范式总览
+
+   * 架构原则
+   * 项目规模与结构选择
+   * 开发、测试、部署生命周期
+
+3. Skill 包目录树
+
+4. 每个文件的完整内容
+
+   * 用 Markdown 小标题标注文件路径
+   * 代码文件必须放入代码块
+   * Markdown 文件必须给出完整正文
+
+5. 质量检查
+
+   * 是否符合 Flask 官方模式
+   * 是否符合 Claude Skill 结构
+   * 是否覆盖安全、测试、部署
+   * 是否存在过度工程化
+   * 是否存在不安全默认值
+
+# 七、关键约束
+
+* 不要只写一份“Flask 教程”。
+* 不要写成 FastAPI 风格。
+* 不要默认全局 app 实例模式，除非是 minimal demo。
+* 不要把业务逻辑堆在 view function。
+* 不要把配置、secret、环境变量写死。
+* 不要用 development server 作为生产部署方案。
+* 不要忽略测试。
+* 不要忽略安全响应头和 session cookie 安全。
+* 不要把非官方博客作为规范来源。
+* 所有规范判断必须能追溯到 Flask / Pallets / Anthropic Skills 官方文档。

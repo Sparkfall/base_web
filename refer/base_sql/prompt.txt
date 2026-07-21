@@ -1,0 +1,542 @@
+你现在是一名资深数据库工程师、SQL 架构师和 AI Skill 设计专家。请基于官方文档调研并生成一份“SQL 开发范式 Skill”，用于指导编程 AI 在真实项目中编写、审查、优化和维护 SQL。
+
+# 1. 资料源要求
+
+请优先使用官方文档，不要使用博客、论坛、培训网站作为规范依据。必须覆盖以下资料源类型：
+
+1. SQL 标准：
+
+   * ISO/IEC 9075:2023 SQL 标准资料，用于说明标准 SQL 的通用语法、数据定义、数据操作、事务和约束基础。
+
+2. PostgreSQL 官方文档：
+
+   * SQL Language
+   * SQL Commands
+   * Data Types
+   * Constraints
+   * Transactions
+   * Transaction Isolation
+   * Indexes
+   * EXPLAIN / Query Planning
+   * PREPARE / EXECUTE
+
+3. MySQL 官方文档：
+
+   * MySQL 8.4 Reference Manual
+   * SQL Statements
+   * Data Types
+   * InnoDB Transaction Model
+   * Transaction Isolation Levels
+   * Foreign Key Constraints
+   * Indexes
+   * EXPLAIN / Optimizer
+
+4. SQLite 官方文档：
+
+   * SQL As Understood By SQLite
+   * Query Planner
+   * PRAGMA Statements
+   * Write-Ahead Logging
+   * Transactions
+   * Type affinity and constraints
+
+5. SQL Server 官方文档：
+
+   * Transact-SQL
+   * CREATE TABLE
+   * Data Types
+   * Transactions
+   * Indexes
+   * Index Architecture and Design Guide
+   * Query Store / Execution Plan / Performance tuning references where relevant
+
+6. Oracle Database SQL Language Reference：
+
+   * CREATE TABLE
+   * CREATE INDEX
+   * ANSI SQL compatibility
+   * Data types and constraints where relevant
+
+7. 安全规范：
+
+   * OWASP SQL Injection Prevention Cheat Sheet
+   * OWASP Query Parameterization Cheat Sheet
+   * 语言驱动官方文档中的参数化查询示例，例如 Python sqlite3、Psycopg、node-postgres、SQLAlchemy。
+
+# 2. 输出目标
+
+请生成一份可以放入 Claude Skill / AI Coding Skill 中的 `SKILL.md` 内容。它不是普通教程，而是“开发范式规范”，要能指导 AI 在写 SQL、审查 SQL、重构 SQL、生成数据库脚本、设计 schema、处理事务、优化查询时保持一致的工程标准。
+
+输出必须包含：
+
+1. Skill 名称
+2. 适用场景
+3. 不适用场景
+4. 核心原则
+5. SQL 方言识别规则
+6. Schema 设计范式
+7. 表、字段、约束、索引命名规范
+8. DDL 开发范式
+9. DML 开发范式
+10. 查询编写范式
+11. JOIN、子查询、CTE、窗口函数使用规则
+12. 事务与隔离级别范式
+13. 约束与数据完整性范式
+14. 索引设计范式
+15. 查询性能优化范式
+16. 安全范式，尤其是 SQL 注入防护
+17. Migration / 版本演进范式
+18. 测试与验证范式
+19. 代码审查 checklist
+20. 常见反模式与修正示例
+21. 多数据库方言差异表
+22. 可直接复用的 SQL 示例代码
+23. 应用层参数化查询示例代码
+24. AI 生成 SQL 时的自检流程
+25. 最终可复制的 Skill 文件正文
+
+# 3. 开发范式的核心要求
+
+请把以下原则作为 Skill 的强约束：
+
+## 3.1 方言优先
+
+任何 SQL 生成前必须先确认目标数据库方言：
+
+* PostgreSQL
+* MySQL / MariaDB
+* SQLite
+* SQL Server
+* Oracle
+* 未指定时，默认生成标准 SQL，并明确标注“可能需要按具体数据库调整”。
+
+禁止在未说明方言的情况下混用语法，例如：
+
+* PostgreSQL 的 `RETURNING`
+* MySQL 的 `AUTO_INCREMENT`
+* SQL Server 的 `IDENTITY`
+* SQLite 的动态类型行为
+* Oracle 的 sequence / identity 差异
+
+## 3.2 Schema 优先
+
+写业务查询前，必须先理解：
+
+* 表含义
+* 主键
+* 外键
+* 唯一约束
+* 非空约束
+* 枚举/状态字段
+* 时间字段语义
+* 软删除字段
+* 多租户字段
+* 审计字段
+* 数据量级
+* 常见查询路径
+
+如果 schema 信息不足，必须在 SQL 中做最小假设，并显式列出假设。
+
+## 3.3 约束优先于应用层补丁
+
+数据完整性应优先通过数据库约束表达：
+
+* PRIMARY KEY
+* FOREIGN KEY
+* UNIQUE
+* NOT NULL
+* CHECK
+* DEFAULT
+* 合理的数据类型
+* 合理的事务边界
+
+不要只依赖应用代码维护关键业务不变量。
+
+## 3.4 参数化查询强制要求
+
+凡是涉及用户输入、外部参数、API 请求参数的 SQL，必须使用参数化查询或 prepared statement。
+
+禁止：
+
+```sql
+SELECT * FROM users WHERE email = '${email}';
+```
+
+必须改为具体驱动支持的参数绑定形式，例如：
+
+PostgreSQL / node-postgres：
+
+```sql
+SELECT id, email, created_at
+FROM users
+WHERE email = $1;
+```
+
+Python sqlite3：
+
+```python
+cursor.execute(
+    "SELECT id, email, created_at FROM users WHERE email = ?",
+    (email,)
+)
+```
+
+Psycopg：
+
+```python
+cursor.execute(
+    "SELECT id, email, created_at FROM users WHERE email = %s",
+    (email,)
+)
+```
+
+## 3.5 禁止无边界查询
+
+默认禁止：
+
+```sql
+SELECT * FROM large_table;
+```
+
+除非是迁移脚本、一次性排查脚本或明确需要全表扫描。
+
+推荐：
+
+```sql
+SELECT id, name, created_at
+FROM users
+WHERE status = 'active'
+ORDER BY created_at DESC
+LIMIT 100;
+```
+
+## 3.6 显式字段优先
+
+查询应显式列出字段，不推荐 `SELECT *`。
+
+例外：
+
+* 临时探索
+* EXISTS 子查询中的 `SELECT 1`
+* 数据库内部工具脚本
+* 明确需要全字段导出
+
+## 3.7 事务必须有边界
+
+涉及多表写入、余额变化、库存变化、状态流转、批处理更新时，必须使用明确事务：
+
+```sql
+BEGIN;
+
+UPDATE accounts
+SET balance = balance - 100
+WHERE id = 1;
+
+UPDATE accounts
+SET balance = balance + 100
+WHERE id = 2;
+
+COMMIT;
+```
+
+并说明失败时如何 `ROLLBACK`。
+
+## 3.8 索引服务于查询模式
+
+索引设计必须基于真实查询条件：
+
+* WHERE
+* JOIN
+* ORDER BY
+* GROUP BY
+* DISTINCT
+* 外键关联
+* 唯一性约束
+* 范围查询
+* 分页方式
+
+禁止为了“可能会快”随意加索引。每个索引都必须说明服务的查询模式和写入成本。
+
+## 3.9 EXPLAIN 驱动优化
+
+性能优化必须优先基于执行计划，而不是凭直觉。
+
+Skill 中应要求 AI 在优化 SQL 时输出：
+
+1. 原 SQL
+2. 预期问题
+3. 建议索引
+4. 改写 SQL
+5. EXPLAIN / EXPLAIN ANALYZE 验证方式
+6. 风险说明
+
+## 3.10 Migration 必须可回滚
+
+数据库变更脚本必须考虑：
+
+* up migration
+* down migration
+* 数据备份
+* 锁表风险
+* 大表变更风险
+* 默认值填充策略
+* 兼容旧代码
+* 灰度发布
+* 回滚路径
+
+# 4. Skill 内容结构要求
+
+请按以下结构生成 `SKILL.md`。
+
+```markdown
+# SQL Development Paradigm Skill
+
+## 1. Purpose
+
+## 2. When to Use This Skill
+
+## 3. When Not to Use This Skill
+
+## 4. Required Inputs Before Writing SQL
+
+## 5. SQL Dialect Detection
+
+## 6. Core Engineering Principles
+
+## 7. Schema Design Paradigm
+
+## 8. Naming Conventions
+
+## 9. DDL Paradigm
+
+## 10. DML Paradigm
+
+## 11. Query Writing Paradigm
+
+## 12. JOIN / CTE / Subquery / Window Function Paradigm
+
+## 13. Transaction Paradigm
+
+## 14. Constraints and Data Integrity
+
+## 15. Index Design Paradigm
+
+## 16. Query Performance Paradigm
+
+## 17. Security Paradigm
+
+## 18. Migration Paradigm
+
+## 19. Testing Paradigm
+
+## 20. Review Checklist
+
+## 21. Anti-Patterns and Fixes
+
+## 22. Dialect Differences
+
+## 23. Example Library
+
+## 24. AI Self-Check Before Final SQL
+
+## 25. References
+```
+
+# 5. 示例代码要求
+
+必须至少包含以下示例。
+
+## 5.1 Schema 设计示例
+
+以“用户、订单、订单项、商品”为例，给出：
+
+* PostgreSQL 版本
+* MySQL 版本
+* SQLite 版本
+
+要求包含：
+
+* 主键
+* 外键
+* 唯一约束
+* CHECK 约束
+* 时间字段
+* 金额字段
+* 状态字段
+* 索引
+* 注释说明
+
+## 5.2 CRUD 示例
+
+包含：
+
+* INSERT
+* SELECT
+* UPDATE
+* DELETE
+* UPSERT
+* 批量插入
+* 分页查询
+* 条件查询
+* 聚合查询
+
+## 5.3 JOIN 示例
+
+包含：
+
+* INNER JOIN
+* LEFT JOIN
+* 反连接
+* 多表聚合
+* 避免重复计数的写法
+
+## 5.4 CTE 示例
+
+包含：
+
+* 普通 CTE
+* 多阶段 CTE
+* 递归 CTE，如果方言支持
+* 用 CTE 改写复杂查询
+
+## 5.5 窗口函数示例
+
+包含：
+
+* ROW_NUMBER
+* RANK
+* LAG / LEAD
+* SUM OVER
+* 分组 Top-N
+
+## 5.6 事务示例
+
+包含：
+
+* 转账事务
+* 库存扣减事务
+* 订单创建事务
+* 并发冲突说明
+* 不同隔离级别下的注意事项
+
+## 5.7 索引示例
+
+包含：
+
+* 单列索引
+* 联合索引
+* 唯一索引
+* 部分索引，如果方言支持
+* 覆盖索引，如果方言支持
+* 外键索引
+* 查询前后 EXPLAIN 验证模板
+
+## 5.8 安全示例
+
+必须包含错误示例和正确示例：
+
+错误：
+
+```python
+sql = f"SELECT * FROM users WHERE email = '{email}'"
+cursor.execute(sql)
+```
+
+正确：
+
+```python
+cursor.execute(
+    "SELECT id, email FROM users WHERE email = ?",
+    (email,)
+)
+```
+
+还要分别给出：
+
+* Python sqlite3
+* Psycopg / PostgreSQL
+* node-postgres
+* SQLAlchemy Core
+
+## 5.9 Migration 示例
+
+包含：
+
+* 新增表
+* 新增字段
+* 新增索引
+* 修改字段约束
+* 数据回填
+* 回滚脚本
+* 大表变更注意事项
+
+# 6. 方言差异表要求
+
+必须输出一张表，对比：
+
+| 能力        | PostgreSQL | MySQL | SQLite | SQL Server | Oracle |
+| --------- | ---------- | ----- | ------ | ---------- | ------ |
+| 自增主键      |            |       |        |            |        |
+| UPSERT    |            |       |        |            |        |
+| LIMIT 分页  |            |       |        |            |        |
+| RETURNING |            |       |        |            |        |
+| JSON 类型   |            |       |        |            |        |
+| CHECK 约束  |            |       |        |            |        |
+| 部分索引      |            |       |        |            |        |
+| 事务隔离      |            |       |        |            |        |
+| CTE       |            |       |        |            |        |
+| 窗口函数      |            |       |        |            |        |
+
+注意：不要为了整齐而捏造一致性；不确定的能力必须标注“需查对应版本”。
+
+# 7. AI 自检流程要求
+
+Skill 中必须包含 AI 在输出任何 SQL 前的自检清单：
+
+1. 是否确认数据库方言？
+2. 是否确认表结构？
+3. 是否避免 `SELECT *`？
+4. 是否使用参数化查询？
+5. 是否明确事务边界？
+6. 是否考虑并发冲突？
+7. 是否有必要索引？
+8. 是否说明索引成本？
+9. 是否考虑 NULL 语义？
+10. 是否考虑时区？
+11. 是否考虑分页稳定性？
+12. 是否考虑大表执行风险？
+13. 是否能用 EXPLAIN 验证？
+14. 是否能回滚 migration？
+15. 是否存在 SQL 注入风险？
+16. 是否给出最小可运行示例？
+
+# 8. 风格要求
+
+输出要像专业工程规范，不要像泛泛教程。
+
+要求：
+
+* 结构清晰
+* 规则明确
+* 示例可运行
+* 每条范式尽量包含“为什么”和“怎么做”
+* 不要写空泛原则
+* 不要堆砌概念
+* 不要只讲标准 SQL，要体现真实数据库差异
+* 对不确定或版本相关能力必须标注“需按具体版本确认”
+* 所有引用必须来自官方文档或安全组织文档
+* 最终输出应能直接保存为 `SKILL.md`
+
+# 9. 最终交付格式
+
+请按以下顺序输出：
+
+1. 官方资料源调研摘要
+2. SQL 开发范式设计说明
+3. 完整 `SKILL.md`
+4. 示例代码库
+5. Code Review Checklist
+6. 常见反模式表
+7. 后续可扩展方向
+
+最终 `SKILL.md` 必须完整，不要只给大纲。

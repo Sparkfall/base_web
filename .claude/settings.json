@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "command": "pwsh -NoProfile -ExecutionPolicy Bypass -File .claude/hooks/record-work.ps1",
+        "description": "Record work progress to workrecord/ after each session"
+      }
+    ]
+  }
+}
